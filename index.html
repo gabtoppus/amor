@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Nossa Playlist 💜</title>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;1,400&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg:       #0d0b14;
+      --surface:  #161222;
+      --card:     #1e1830;
+      --hover:    #261f3e;
+      --purple:   #7c5cbf;
+      --blue:     #5b7de0;
+      --accent:   #9b7fe8;
+      --muted:    #7a6e99;
+      --text:     #ede9f8;
+      --subtext:  #9b8ec4;
+      --grad: linear-gradient(135deg, var(--purple), var(--blue));
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ── AMBIENT GLOW ── */
+    #ambient {
+      position: fixed; inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      transition: background 1.2s ease;
+    }
+
+    /* ── LAYOUT ── */
+    .app {
+      position: relative;
+      z-index: 1;
+      max-width: 480px;
+      margin: 0 auto;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      padding-bottom: 180px; /* space for sticky player */
+    }
+
+    /* ── HEADER ── */
+    header {
+      padding: 40px 24px 16px;
+      animation: fadeDown 0.7s ease both;
+    }
+    .header-label {
+      font-size: 0.7rem;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 6px;
+    }
+    header h1 {
+      font-family: 'Playfair Display', serif;
+      font-size: clamp(1.6rem, 5vw, 2.2rem);
+      line-height: 1.15;
+      color: var(--text);
+    }
+    header h1 em {
+      font-style: italic;
+      background: var(--grad);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .header-sub {
+      margin-top: 6px;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+    .divider {
+      margin: 18px 24px 0;
+      height: 1px;
+      background: linear-gradient(90deg, var(--purple), transparent);
+      opacity: 0.4;
+    }
+
+    /* ── TRACK LIST ── */
+    .section-title {
+      padding: 22px 24px 10px;
+      font-size: 0.7rem;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    #lista {
+      padding: 0 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .track {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      cursor: pointer;
+      transition: background 0.18s ease;
+      animation: fadeUp 0.5s ease both;
+    }
+    .track:hover { background: var(--hover); }
+    .track.active { background: var(--hover); }
+
+    .track-num {
+      width: 20px;
+      text-align: center;
+      font-size: 0.82rem;
+      color: var(--muted);
+      flex-shrink: 0;
+    }
+    .track.active .track-num { color: var(--accent); }
+    .track.active .track-num::after { content: '♪'; }
+    .track.active .track-num-text { display: none; }
+
+    .track-thumb {
+      width: 46px;
+      height: 46px;
+      border-radius: 8px;
+      object-fit: cover;
+      flex-shrink: 0;
+      background: var(--card);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+      transition: transform 0.2s;
+    }
+    .track:hover .track-thumb { transform: scale(1.04); }
+
+    .track-info { flex: 1; min-width: 0; }
+    .track-title {
+      font-size: 0.92rem;
+      font-weight: 500;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      color: var(--text);
+    }
+    .track.active .track-title { color: var(--accent); }
+    .track-artist {
+      font-size: 0.78rem;
+      color: var(--subtext);
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .track-dur {
+      font-size: 0.78rem;
+      color: var(--muted);
+      flex-shrink: 0;
+    }
+
+    /* ── STICKY PLAYER ── */
+    #player {
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      z-index: 100;
+      padding: 12px 16px 20px;
+      background: rgba(13,11,20,0.85);
+      backdrop-filter: blur(24px);
+      border-top: 1px solid rgba(124,92,191,0.2);
+      animation: slideUp 0.6s cubic-bezier(.22,1,.36,1) both;
+    }
+
+    /* progress */
+    .progress-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .time { font-size: 0.68rem; color: var(--muted); width: 32px; }
+    .time.right { text-align: right; }
+    .progress-track {
+      flex: 1;
+      height: 4px;
+      background: rgba(255,255,255,0.12);
+      border-radius: 4px;
+      cursor: pointer;
+      position: relative;
+      overflow: visible;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--grad);
+      border-radius: 4px;
+      transition: width 0.25s linear;
+      position: relative;
+    }
+    .progress-fill::after {
+      content: '';
+      position: absolute;
+      right: -4px; top: 50%;
+      transform: translateY(-50%);
+      width: 10px; height: 10px;
+      background: var(--text);
+      border-radius: 50%;
+      opacity: 0;
+      transition: opacity 0.2s;
+    }
+    .progress-track:hover .progress-fill::after { opacity: 1; }
+
+    /* main controls row */
+    .player-main {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    #playerThumb {
+      width: 48px; height: 48px;
+      border-radius: 8px;
+      object-fit: cover;
+      background: var(--card);
+      flex-shrink: 0;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.5);
+    }
+    .player-info { flex: 1; min-width: 0; }
+    #playerTitle {
+      font-size: 0.88rem;
+      font-weight: 500;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    #playerArtist {
+      font-size: 0.75rem;
+      color: var(--subtext);
+      margin-top: 2px;
+    }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .ctrl-btn {
+      background: none;
+      border: none;
+      color: var(--subtext);
+      cursor: pointer;
+      padding: 8px;
+      border-radius: 50%;
+      font-size: 1rem;
+      transition: color 0.18s, transform 0.18s;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .ctrl-btn:hover { color: var(--text); transform: scale(1.12); }
+
+    #playBtn {
+      width: 42px; height: 42px;
+      background: var(--grad);
+      border: none;
+      border-radius: 50%;
+      color: #fff;
+      font-size: 1rem;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 4px 18px rgba(91,125,224,0.45);
+      transition: transform 0.18s, box-shadow 0.18s;
+      flex-shrink: 0;
+    }
+    #playBtn:hover { transform: scale(1.08); box-shadow: 0 6px 24px rgba(91,125,224,0.6); }
+    #playBtn:active { transform: scale(0.96); }
+
+    /* ── EQUALIZER ANIMATION (active track) ── */
+    .eq {
+      display: none;
+      align-items: flex-end;
+      gap: 2px;
+      height: 14px;
+    }
+    .track.active .eq { display: flex; }
+    .track.active .track-num-text { display: none; }
+    .eq span {
+      width: 3px;
+      background: var(--accent);
+      border-radius: 2px;
+      animation: eq 0.8s ease-in-out infinite alternate;
+    }
+    .eq span:nth-child(1) { height: 6px; animation-delay: 0s; }
+    .eq span:nth-child(2) { height: 12px; animation-delay: 0.2s; }
+    .eq span:nth-child(3) { height: 8px; animation-delay: 0.4s; }
+    @keyframes eq {
+      from { transform: scaleY(0.4); }
+      to   { transform: scaleY(1); }
+    }
+
+    /* ── UTILS ── */
+    @keyframes fadeDown {
+      from { opacity: 0; transform: translateY(-18px); }
+      to   { opacity: 1; transform: none; }
+    }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(16px); }
+      to   { opacity: 1; transform: none; }
+    }
+    @keyframes slideUp {
+      from { transform: translateY(100%); opacity: 0; }
+      to   { transform: none; opacity: 1; }
+    }
+
+    /* ── RESPONSIVE ── */
+    @media (min-width: 500px) {
+      .app { padding-bottom: 160px; }
+    }
+    @media (max-width: 360px) {
+      header { padding: 28px 16px 12px; }
+      #lista { padding: 0 8px; }
+      #player { padding: 10px 12px 16px; }
+    }
+  </style>
+</head>
+<body>
+
+<div id="ambient"></div>
+
+<div class="app">
+  <header>
+    <p class="header-label">só pra você 💜</p>
+    <h1>Nossa<br><em>Playlist</em></h1>
+    <p class="header-sub">as músicas que contam a nossa história</p>
+  </header>
+  <div class="divider"></div>
+
+  <p class="section-title">▸ &nbsp;Faixas</p>
+  <div id="lista"></div>
+</div>
+
+<!-- STICKY PLAYER -->
+<div id="player">
+  <div class="progress-wrap">
+    <span class="time" id="timeEl">0:00</span>
+    <div class="progress-track" id="progressTrack">
+      <div class="progress-fill" id="progressFill"></div>
+    </div>
+    <span class="time right" id="durEl">0:00</span>
+  </div>
+  <div class="player-main">
+    <img id="playerThumb" src="" alt="">
+    <div class="player-info">
+      <div id="playerTitle">Escolha uma música</div>
+      <div id="playerArtist">—</div>
+    </div>
+    <div class="controls">
+      <button class="ctrl-btn" id="prevBtn" title="Anterior">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg>
+      </button>
+      <button id="playBtn" title="Play/Pause">
+        <svg id="playIcon" width="18" height="18" viewBox="0 0 24 24" fill="white"><path d="M8 5v14l11-7z"/></svg>
+      </button>
+      <button class="ctrl-btn" id="nextBtn" title="Próxima">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M18 6h-2v12h2zm-3.5 6L6 6v12z"/></svg>
+      </button>
+    </div>
+  </div>
+</div>
+
+<script>
+const musicas = [
+  { titulo: "Best of Me",       artista: "BTS",      duracao: 347, cor1: "#3b1f6e", cor2: "#1a2a6c", itunes: "best of me BTS" },
+  { titulo: "Meu Vício É Você", artista: "Alcione",  duracao: 176, cor1: "#2d1b5e", cor2: "#1a3a5c", itunes: "meu vício é você Alcione" },
+  { titulo: "Romantic Dreams",  artista: "Deftones", duracao: 269, cor1: "#1a1a4e", cor2: "#2a1060", itunes: "Romantic Dreams Deftones" },
+  { titulo: "Sextape",          artista: "Deftones", duracao: 266, cor1: "#0d1b4e", cor2: "#1e0d4a", itunes: "Sextape Deftones" },
+  { titulo: "Just One Day",     artista: "BTS",      duracao: 258, cor1: "#1c1060", cor2: "#0d2352", itunes: "just one day BTS" },
+  { titulo: "Pied Piper",       artista: "BTS",      duracao: 405, cor1: "#28116e", cor2: "#101a52", itunes: "Pied Piper BTS" },
+  { titulo: "Join Me In Death", artista: "HIM",      duracao: 220, cor1: "#1a0d3e", cor2: "#0d1a3a", itunes: "Join Me In Death HIM" },
+];
+
+/* fetch album art from iTunes Search API */
+async function fetchCapa(query) {
+  try {
+    const res = await fetch(
+      `https://itunes.apple.com/search?term=${encodeURIComponent(query)}&entity=song&limit=1`
+    );
+    const data = await res.json();
+    if (data.results && data.results.length > 0) {
+      return data.results[0].artworkUrl100.replace('100x100', '300x300');
+    }
+  } catch(e) {}
+  return null;
+}
+
+/* placeholder gradient capa */
+function placeholderCapa(cor1, cor2) {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300">
+    <defs><linearGradient id="g" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="${cor1}"/>
+      <stop offset="100%" stop-color="${cor2}"/>
+    </linearGradient></defs>
+    <rect width="300" height="300" fill="url(#g)"/>
+    <text x="150" y="160" font-size="80" text-anchor="middle" fill="rgba(255,255,255,0.25)">&#9835;</text>
+  </svg>`;
+  return 'data:image/svg+xml;base64,' + btoa(svg);
+}
+
+/* state */
+let currentIdx = null;
+let tocando = false;
+let tempo = 0;
+let interval;
+const capas = new Array(musicas.length).fill(null);
+
+/* DOM */
+const lista        = document.getElementById('lista');
+const playerThumb  = document.getElementById('playerThumb');
+const playerTitle  = document.getElementById('playerTitle');
+const playerArtist = document.getElementById('playerArtist');
+const playBtn      = document.getElementById('playBtn');
+const playIcon     = document.getElementById('playIcon');
+const progressFill = document.getElementById('progressFill');
+const progressTrack= document.getElementById('progressTrack');
+const timeEl       = document.getElementById('timeEl');
+const durEl        = document.getElementById('durEl');
+const ambient      = document.getElementById('ambient');
+
+const PLAY_PATH  = 'M8 5v14l11-7z';
+const PAUSE_PATH = 'M6 19h4V5H6zm8-14v14h4V5z';
+
+function fmt(s) {
+  const m = Math.floor(s/60);
+  const ss = String(s%60).padStart(2,'0');
+  return `${m}:${ss}`;
+}
+
+/* build list */
+musicas.forEach((m, i) => {
+  const placeholder = placeholderCapa(m.cor1, m.cor2);
+  capas[i] = placeholder;
+
+  const row = document.createElement('div');
+  row.className = 'track';
+  row.style.animationDelay = `${i * 0.06}s`;
+  row.dataset.idx = i;
+  row.innerHTML = `
+    <div class="track-num">
+      <span class="track-num-text">${i+1}</span>
+      <div class="eq"><span></span><span></span><span></span></div>
+    </div>
+    <img class="track-thumb" src="${placeholder}" alt="${m.titulo}">
+    <div class="track-info">
+      <div class="track-title">${m.titulo}</div>
+      <div class="track-artist">${m.artista}</div>
+    </div>
+    <div class="track-dur">${fmt(m.duracao)}</div>
+  `;
+  row.addEventListener('click', () => tocarMusica(i));
+  lista.appendChild(row);
+
+  /* lazy load real art */
+  fetchCapa(m.itunes).then(url => {
+    if (url) {
+      capas[i] = url;
+      row.querySelector('.track-thumb').src = url;
+      if (currentIdx === i) {
+        playerThumb.src = url;
+      }
+    }
+  });
+});
+
+function setActiveRow(idx) {
+  document.querySelectorAll('.track').forEach((r,i) => {
+    r.classList.toggle('active', i === idx);
+  });
+}
+
+function tocarMusica(idx) {
+  const m = musicas[idx];
+  currentIdx = idx;
+  tempo = 0;
+  clearInterval(interval);
+
+  playerThumb.src  = capas[idx] || placeholderCapa(m.cor1, m.cor2);
+  playerTitle.textContent  = m.titulo;
+  playerArtist.textContent = m.artista;
+  durEl.textContent = fmt(m.duracao);
+  progressFill.style.width = '0%';
+  timeEl.textContent = '0:00';
+
+  /* ambient glow */
+  ambient.style.background =
+    `radial-gradient(ellipse at 50% 100%, ${m.cor1}55 0%, transparent 70%)`;
+
+  setActiveRow(idx);
+  iniciarPlay();
+}
+
+function iniciarPlay() {
+  tocando = true;
+  playIcon.querySelector ? null : null;
+  playIcon.setAttribute('d', PAUSE_PATH);
+  playBtn.querySelector('svg path').setAttribute('d', PAUSE_PATH);
+
+  clearInterval(interval);
+  interval = setInterval(() => {
+    tempo++;
+    if (tempo >= musicas[currentIdx].duracao) {
+      clearInterval(interval);
+      nextTrack();
+      return;
+    }
+    const pct = (tempo / musicas[currentIdx].duracao) * 100;
+    progressFill.style.width = pct + '%';
+    timeEl.textContent = fmt(tempo);
+  }, 1000);
+}
+
+function pausar() {
+  tocando = false;
+  clearInterval(interval);
+  playBtn.querySelector('svg path').setAttribute('d', PLAY_PATH);
+}
+
+function nextTrack() {
+  if (currentIdx === null) return;
+  tocarMusica((currentIdx + 1) % musicas.length);
+}
+function prevTrack() {
+  if (currentIdx === null) return;
+  if (tempo > 3) { tempo = 0; return; }
+  tocarMusica((currentIdx - 1 + musicas.length) % musicas.length);
+}
+
+playBtn.addEventListener('click', () => {
+  if (currentIdx === null) { tocarMusica(0); return; }
+  if (tocando) pausar();
+  else iniciarPlay();
+});
+
+document.getElementById('nextBtn').addEventListener('click', nextTrack);
+document.getElementById('prevBtn').addEventListener('click', prevTrack);
+
+/* click on progress bar to seek */
+progressTrack.addEventListener('click', e => {
+  if (currentIdx === null) return;
+  const rect = progressTrack.getBoundingClientRect();
+  const pct  = (e.clientX - rect.left) / rect.width;
+  tempo = Math.floor(pct * musicas[currentIdx].duracao);
+  progressFill.style.width = pct * 100 + '%';
+  timeEl.textContent = fmt(tempo);
+});
+
+/* start paused with first song loaded */
+tocarMusica(0);
+pausar();
+</script>
+</body>
+</html>
